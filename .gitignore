@@ -1,0 +1,29 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+build/
+dist/
+.venv/
+venv/
+.pytest_cache/
+
+# Editor / OS
+.vscode/
+.idea/
+.DS_Store
+
+# Secrets
+.env
+.env.*
+!.env.example
+
+# Generated output
+*.csv
+*.log
+logs/
+data/
+
+# Dagster runtime state
+.dagster_home/
+.tmp_dagster_home_*/
