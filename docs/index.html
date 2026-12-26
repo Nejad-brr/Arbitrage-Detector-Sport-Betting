@@ -48,7 +48,7 @@ ul{padding-left:20px;max-width:72ch;margin:8px 0}li{margin:5px 0}
 @media print{:root{color-scheme:light;--surface:#fff;--soft:#f5f6f7;--text:#191919;--muted:#5f6368;--line:#dfe1e4;--series:#257de0;--good:#00700f;--bad:#b3261e}
  body{font-size:12px;line-height:1.4;print-color-adjust:exact;-webkit-print-color-adjust:exact}main{padding:0;max-width:none}h1{font-size:22px}h2{font-size:15px;margin:16px 0 4px}p,ul{max-width:none;margin-bottom:6px}
  .screen{display:none!important}.print{display:block}.stats{margin-top:10px;padding:8px 0;grid-template-columns:repeat(4,1fr)}.stats b{font-size:19px}.stats span,small,.small,figure p{font-size:11px}
- table{font-size:12px}td,th{padding:3px 8px;font-size:12px}input[type=number]{border:0;padding:0;width:52px;min-height:0;font-size:12px;text-align:right;appearance:textfield}#verdict{padding:8px 12px;margin:8px 0}#verdict b{font-size:14px}.charts{grid-template-columns:1fr 1fr;gap:28px;margin-top:8px}figcaption{font-size:12px}li{margin:2px 0}}
+ table{font-size:12px}td,th{padding:3px 8px;font-size:12px}#legs input{border:0;padding:0;width:52px;min-height:0;font-size:12px;text-align:right;appearance:textfield}#verdict{padding:8px 12px;margin:8px 0}#verdict b{font-size:14px}.charts{grid-template-columns:1fr 1fr;gap:28px;margin-top:8px}figcaption{font-size:12px}li{margin:2px 0}}
 </style>
 </head>
 <body>
@@ -224,7 +224,10 @@ function table() {
   }));
 }
 $("comp").onchange = table; table(); loadMatch(0);
-addEventListener("beforeprint", () => { if (!arbs) loadExample(); });
+addEventListener("beforeprint", () => {
+  if (!arbs) loadExample();
+  $("legs").querySelectorAll("input").forEach(i => { const v = i.value; i.type = "text"; i.value = v; }); // number inputs print with the local decimal comma
+});
 </script>
 </body>
 </html>
