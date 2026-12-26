@@ -4,6 +4,8 @@ Scrapes live pre-match odds from four French bookmakers, matches the same event 
 
 Markets covered: match result (1X2) for 8 football leagues, match winner for NBA and EuroLeague.
 
+**[Try it in your browser](https://nejad-brr.github.io/Arbitrage-Detector-Sport-Betting/)**: one snapshot of real odds with an interactive stake calculator. Nothing to install.
+
 ## Bookmakers
 
 Status checked on 26 December 2026.
@@ -16,7 +18,7 @@ Status checked on 26 December 2026.
 | ParionsSport Point de Vente (FDJ shops) | HTTP request, JSON embedded in the page | Working, football only |
 | Zebet | – | **Closed**: zebet.fr now redirects to Unibet. The old scraper is kept but disabled. |
 
-Unibet and ParionsSport showed identical prices on all 67 matches they had in common, so the four bookmakers currently amount to **three independent price sources**.
+Unibet and ParionsSport showed identical prices on almost every match they had in common (66 of 67 in the demo snapshot), so the four bookmakers currently amount to **three independent price sources**.
 
 ## Method
 
@@ -59,6 +61,8 @@ python -m Arbitrage.main --stake 100   # one run, about 30 seconds
 dagster dev -f pipeline.py             # Dagster UI on http://localhost:3000
 ```
 
+`python -m demo.build` scrapes once and rebuilds the browser demo.
+
 In Dagster, launch `arbitrage_job` by hand or switch on `hourly_arbitrage_schedule` (off by default). Results go to `arbitrage_opportunities.csv`, one line per bet. An empty file is the usual result: arbitrages are rare.
 
 A bookmaker that fails is logged as `FAILED` and the run continues with the others, as long as two remain.
@@ -69,7 +73,7 @@ A bookmaker that fails is logged as `FAILED` and the run continues with the othe
 pytest
 ```
 
-The tests run offline with fixed odds. They cover the maths, team matching, the page parsers and the Dagster job.
+The tests run offline with fixed odds. They cover the maths, team matching, the page parsers, the Dagster job and the demo data.
 
 ## Layout
 
@@ -79,6 +83,8 @@ Arbitrage/matching.py   same event across bookmakers
 Arbitrage/detector.py   arbitrage test and stake allocation
 Scrapers/               one module per bookmaker
 pipeline.py             Dagster job and hourly schedule
+demo/                   builds the browser demo
+docs/index.html         the browser demo (self-contained)
 tests/                  offline tests
 ```
 

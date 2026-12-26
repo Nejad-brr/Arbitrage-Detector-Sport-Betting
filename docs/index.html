@@ -1,0 +1,233 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cross-venue arbitrage scanner</title>
+<meta name="description" content="Interactive demo: arbitrage test and stake allocation on real odds from four venues.">
+<style>
+:root{color-scheme:light;--surface:#fff;--soft:#f5f6f7;--text:#191919;--muted:#5f6368;--line:#dfe1e4;--series:#257de0;--good:#00700f;--bad:#b3261e}
+@media(prefers-color-scheme:dark){:root{color-scheme:dark;--surface:#191919;--soft:#232425;--text:#efefef;--muted:#a5a7aa;--line:#3a3c3e;--series:#338ced;--good:#4cc85f;--bad:#ff8a80}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--surface);color:var(--text);font:16px/1.55 system-ui,-apple-system,"Segoe UI",Arial,sans-serif}
+main{max-width:980px;margin:0 auto;padding:40px 20px 64px}
+h1{font-size:30px;line-height:1.2;margin:0 0 10px;letter-spacing:-.01em}
+h2{font-size:20px;margin:44px 0 6px}
+p{margin:0 0 12px;max-width:70ch}
+a{color:inherit;text-underline-offset:3px}
+.muted{color:var(--muted)}small,.small{font-size:14px}
+.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:16px;margin:24px 0 0;padding:16px 0;border-block:1px solid var(--line)}
+.stats b{display:block;font-size:26px;line-height:1.2;font-weight:600}
+.stats span{color:var(--muted);font-size:14px}
+.controls{display:flex;flex-wrap:wrap;gap:12px 16px;align-items:end;margin:14px 0}
+label{font-size:14px;color:var(--muted);display:grid;gap:4px}
+select{max-width:100%}label{min-width:0;max-width:100%;grid-template-columns:minmax(0,auto)}
+select,input[type=number],button{font:inherit;font-size:15px;color:var(--text);background:var(--surface);border:1px solid var(--line);border-radius:6px;padding:7px 10px;min-height:38px}
+input[type=number]{width:96px;font-variant-numeric:tabular-nums}
+button{cursor:pointer}button:hover{background:var(--soft)}
+:focus-visible{outline:2px solid var(--series);outline-offset:2px}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:15px;font-variant-numeric:tabular-nums}
+th{font-weight:500;color:var(--muted);font-size:14px;text-align:right;padding:8px 10px;border-bottom:1px solid var(--line);white-space:nowrap}
+td{text-align:right;padding:7px 10px;border-bottom:1px solid var(--line);white-space:nowrap}
+th:first-child,td:first-child,.l{text-align:left!important}
+#verdict{margin:14px 0;padding:14px 16px;background:var(--soft);border-radius:8px;max-width:none}
+#verdict b{font-size:18px}.good{color:var(--good)}.bad{color:var(--bad)}
+.charts{display:grid;grid-template-columns:1fr 1fr;gap:36px;margin-top:16px}
+figure{margin:0}figcaption{font-weight:600;font-size:15px}figure p{font-size:14px;margin:2px 0 8px}
+svg{display:block;width:100%;height:auto;overflow:visible}svg text{fill:var(--muted);font-size:12px}svg text.strong{fill:var(--text)}
+.mark{fill:var(--series)}.hit{fill:transparent}.hit:hover+.mark,.hit:focus+.mark{opacity:.75}
+#tip{position:fixed;pointer-events:none;background:var(--text);color:var(--surface);font-size:13px;padding:5px 9px;border-radius:5px;display:none;z-index:2}
+#all{max-height:440px;overflow:auto;border-block:1px solid var(--line)}
+#all thead th{position:sticky;top:0;background:var(--surface)}
+#all td button{border:0;background:none;padding:0;min-height:0;text-align:left;text-decoration:underline;text-underline-offset:3px}
+ul{padding-left:20px;max-width:72ch;margin:8px 0}li{margin:5px 0}
+.print{display:none}
+@media(max-width:760px){.stats{grid-template-columns:1fr 1fr}.charts{grid-template-columns:1fr}h1{font-size:25px}}
+@page{size:A4;margin:12mm 14mm}
+@media print{:root{color-scheme:light;--surface:#fff;--soft:#f5f6f7;--text:#191919;--muted:#5f6368;--line:#dfe1e4;--series:#257de0;--good:#00700f;--bad:#b3261e}
+ body{font-size:12px;line-height:1.4;print-color-adjust:exact;-webkit-print-color-adjust:exact}main{padding:0;max-width:none}h1{font-size:22px}h2{font-size:15px;margin:16px 0 4px}p,ul{max-width:none;margin-bottom:6px}
+ .screen{display:none!important}.print{display:block}.stats{margin-top:10px;padding:8px 0;grid-template-columns:repeat(4,1fr)}.stats b{font-size:19px}.stats span,small,.small,figure p{font-size:11px}
+ table{font-size:12px}td,th{padding:3px 8px;font-size:12px}#legs input{border:0;padding:0;width:52px;min-height:0;font-size:12px;text-align:right;appearance:textfield}#verdict{padding:8px 12px;margin:8px 0}#verdict b{font-size:14px}.charts{grid-template-columns:1fr 1fr;gap:28px;margin-top:8px}figcaption{font-size:12px}li{margin:2px 0}}
+</style>
+</head>
+<body>
+<main>
+<h1>Cross-venue arbitrage scanner</h1>
+<p>The same outcome is priced differently by competing bookmakers. This project collects those prices, matches the same event across venues, and tests whether buying every outcome at the best price locks in a profit. Below is one real snapshot.<span class="screen"> You can change any number.</span></p>
+<p class="small muted">Prices recorded on <span id="date"></span>. They are not live. <span class="screen">Nothing to install, and this page sends no data anywhere.</span> <a href="https://github.com/Nejad-brr/Arbitrage-Detector-Sport-Betting">Python source code</a></p>
+<p class="print small">Interactive version: https://nejad-brr.github.io/Arbitrage-Detector-Sport-Betting/</p>
+<div class="stats" id="stats"></div>
+
+<h2>Test a trade</h2>
+<p>With best odds <i>o</i><sub>i</sub>, let S = Σ 1/<i>o</i><sub>i</sub>. If S &lt; 1, staking T·(1/<i>o</i><sub>i</sub>)/S on each outcome pays T/S whatever happens.</p>
+<p class="print small"><b>Made-up odds</b>, to show what an arbitrage looks like. The snapshot contained none.</p>
+<div class="controls screen">
+ <label>Match<select id="match"></select></label>
+ <label>Total stake (€)<input type="number" id="stake" value="1000" min="1" step="100"></label>
+ <button id="example" type="button">Load an arbitrage (made-up odds)</button>
+</div>
+<div class="scroll"><table><thead><tr><th>Outcome</th><th class="l">Best venue</th><th>Odds</th><th>Implied prob.</th><th>Without margin</th><th>Stake</th><th>Payout</th></tr></thead><tbody id="legs"></tbody></table></div>
+<p id="verdict" aria-live="polite"></p>
+<div class="controls">
+ <label class="screen">Leg that moves before it is filled<select id="leg"></select></label>
+ <label class="screen">Odds fall by <output id="slipOut"></output><input type="range" id="slip" min="0" max="10" step="0.5" value="3"></label>
+ <span id="slipResult" class="small"></span>
+</div>
+
+<h2>Why there was no arbitrage</h2>
+<p id="why"></p>
+<div class="charts">
+ <figure><figcaption>Best-price S for every match</figcaption><p class="muted">Number of matches. Arbitrage needs S below 1.</p><svg id="hist" viewBox="0 0 440 230" role="img" aria-label="Histogram of best-price implied sums"></svg></figure>
+ <figure><figcaption>Average margin, football</figcaption><p class="muted" id="barNote"></p><svg id="bars" viewBox="0 0 440 230" role="img" aria-label="Average margin by venue and at best price"></svg></figure>
+</div>
+
+<div class="screen">
+<h2>All matches</h2>
+<p class="small muted">Sorted from closest to furthest from arbitrage. Select a match to load it above.</p>
+<div class="controls"><label>Competition<select id="comp"></select></label></div>
+<div id="all"><table><thead><tr><th>Match</th><th class="l">Competition</th><th>Home</th><th>Draw</th><th>Away</th><th>Venues</th><th>S</th></tr></thead><tbody id="rows"></tbody></table></div>
+</div>
+
+<h2>What this does not capture</h2>
+<ul>
+<li><b>Execution risk.</b> The legs are not filled at the same time. One price move can turn a locked-in profit into a loss.</li>
+<li><b>Size.</b> Venues cap stakes and may restrict winning accounts. Neither is modelled.</li>
+<li><b>Independent prices.</b> <span id="same"></span></li>
+<li><b>Matching errors.</b> Events are paired by fuzzy team names and close implied probabilities. Kick-off times are not compared.</li>
+</ul>
+<p class="small muted">Built with Python, Selenium, RapidFuzz and pandas, scheduled with Dagster, tested offline with pytest. Educational project, not betting advice.</p>
+</main>
+<div id="tip"></div>
+<script>
+const DATA = {"taken_at":"26 December 2026, 11:56 Paris time","matches":[{"competition":"euroleague","teams":["Fenerbahce Ulker","Panathinaikos"],"odds":{"betclic":[1.69,1.86],"unibet":[1.65,1.87],"winamax":[1.66,1.84]}},{"competition":"euroleague","teams":["Hapoel Tel-Aviv","Maccabi Tel-Aviv"],"odds":{"betclic":[1.3,2.78],"unibet":[1.28,2.8],"winamax":[1.29,2.7]}},{"competition":"euroleague","teams":["Anadolu Efes","Barcelone"],"odds":{"unibet":[1.48,2.15],"winamax":[1.49,2.1]}},{"competition":"euroleague","teams":["ASVEL","Olympiakos"],"odds":{"unibet":[3.95,1.13],"winamax":[3.8,1.14]}},{"competition":"euroleague","teams":["Virtus Bologne","Milano"],"odds":{"unibet":[1.66,1.86],"winamax":[1.68,1.82]}},{"competition":"euroleague","teams":["Baskonia Vitoria","Valence"],"odds":{"betclic":[2.65,1.33],"unibet":[2.65,1.31],"winamax":[2.35,1.39]}},{"competition":"euroleague","teams":["Partizan Belgrade","Zalgiris"],"odds":{"betclic":[1.64,1.92],"unibet":[1.61,1.93],"winamax":[1.62,1.9]}},{"competition":"euroleague","teams":["Real Madrid","BC Dubai"],"odds":{"betclic":[1.36,2.53],"unibet":[1.34,2.55],"winamax":[1.35,2.5]}},{"competition":"euroleague","teams":["Bayern Munich","Besiktas Istanbul"],"odds":{"betclic":[1.36,2.55],"unibet":[1.33,2.55],"winamax":[1.34,2.5]}},{"competition":"euroleague","teams":["Paris Basketball","Étoile Rouge"],"odds":{"betclic":[1.65,1.91],"winamax":[1.62,1.88]}},{"competition":"nba","teams":["Wizards","Blazers"],"odds":{"betclic":[2.8,1.44],"unibet":[2.65,1.42],"winamax":[2.65,1.43]}},{"competition":"nba","teams":["Hawks","Hornets"],"odds":{"betclic":[1.48,2.68],"unibet":[1.46,2.55],"winamax":[1.45,2.6]}},{"competition":"nba","teams":["Jazz","Pacers"],"odds":{"betclic":[2.27,1.64],"unibet":[2.15,1.62],"winamax":[2.2,1.6]}},{"competition":"nba","teams":["Nets","Pelicans"],"odds":{"betclic":[1.74,2.1],"unibet":[1.71,2.0],"winamax":[1.72,2.0]}},{"competition":"nba","teams":["Magic","Raptors"],"odds":{"betclic":[1.61,2.33],"unibet":[1.58,2.25],"winamax":[1.56,2.25]}},{"competition":"nba","teams":["Bulls","Pistons"],"odds":{"betclic":[2.37,1.6],"unibet":[2.25,1.57],"winamax":[2.25,1.58]}},{"competition":"nba","teams":["Clippers","Grizzlies"],"odds":{"betclic":[3.75,1.28],"unibet":[3.45,1.26],"winamax":[3.5,1.27]}},{"competition":"nba","teams":["DAL Mavericks","PHX Suns"],"odds":{"unibet":[1.6,2.2],"winamax":[1.6,2.2]}},{"competition":"a-league","teams":["Melbourne City","Auckland FC"],"odds":{"betclic":[1.78,3.3,3.38],"unibet":[1.82,3.3,3.4],"winamax":[1.84,3.3,3.2],"parionssport":[1.82,3.3,3.4]}},{"competition":"a-league","teams":["Adelaide","Central Coast Mariners"],"odds":{"betclic":[1.61,4.2,3.58],"unibet":[1.61,3.9,3.8],"winamax":[1.64,3.85,3.35],"parionssport":[1.61,3.9,3.8]}},{"competition":"a-league","teams":["Melbourne Vic","Perth Glory"],"odds":{"unibet":[1.44,3.9,4.9],"winamax":[1.47,3.7,4.2]}},{"competition":"a-league","teams":["Sydney","Macarthur FC"],"odds":{"betclic":[1.69,3.47,3.58],"unibet":[1.73,3.5,3.6],"winamax":[1.76,3.45,3.35],"parionssport":[1.73,3.5,3.6]}},{"competition":"a-league","teams":["Melbourne Victory","Wellington Phoenix"],"odds":{"betclic":[2.08,3.18,2.75],"unibet":[2.05,3.4,2.8],"winamax":[2.05,3.3,2.6]}},{"competition":"a-league","teams":["Brisbane Roar","Perth Glory"],"odds":{"betclic":[1.72,3.42,3.5],"unibet":[1.68,3.6,3.7],"winamax":[1.7,3.55,3.4]}},{"competition":"a-league","teams":["Central Coast Mariners","Melbourne City"],"odds":{"betclic":[3.73,3.33,1.64],"unibet":[3.8,3.6,1.68],"winamax":[3.45,3.5,1.7]}},{"competition":"a-league","teams":["Auckland FC","Adelaide"],"odds":{"betclic":[1.57,3.75,3.85],"unibet":[1.56,3.9,4.2],"winamax":[1.54,3.65,3.6]}},{"competition":"a-league","teams":["Western Sydney","Macarthur FC"],"odds":{"betclic":[1.52,3.93,4.05],"unibet":[1.53,4.0,4.2],"winamax":[1.52,3.8,3.65]}},{"competition":"a-league","teams":["Wellington Phoenix","Newcastle Jets"],"odds":{"betclic":[1.61,3.83,3.6],"winamax":[1.58,3.75,3.25]}},{"competition":"a-league","teams":["Sydney","Brisbane Roar"],"odds":{"betclic":[1.62,3.55,3.85],"unibet":[1.61,3.6,3.9],"winamax":[1.66,3.45,3.5]}},{"competition":"belgium-d1","teams":["Club Bruges","Royal Charleroi SC"],"odds":{"betclic":[1.3,5.4,6.9],"unibet":[1.26,5.1,6.6],"winamax":[1.3,5.3,5.9],"parionssport":[1.26,5.1,6.6]}},{"competition":"belgium-d1","teams":["Courtrai","Cercle Bruges"],"odds":{"betclic":[2.57,3.38,2.4],"winamax":[2.45,3.35,2.35]}},{"competition":"belgium-d1","teams":["Louvain","Westerlo"],"odds":{"unibet":[1.84,3.6,3.2],"winamax":[1.9,3.65,2.95],"parionssport":[1.87,3.5,3.1]}},{"competition":"belgium-d1","teams":["Anderlecht","St Trond"],"odds":{"unibet":[1.72,3.7,3.5],"winamax":[1.72,3.65,3.15],"parionssport":[1.72,3.7,3.5]}},{"competition":"belgium-d1","teams":["La Gantoise","Royal Antwerp"],"odds":{"unibet":[1.55,3.7,4.5],"winamax":[1.54,3.7,4.2],"parionssport":[1.55,3.7,4.5]}},{"competition":"belgium-d1","teams":["KV Mechelen","Zulte Waregem"],"odds":{"unibet":[2.8,3.3,2.1],"parionssport":[2.8,3.3,2.1]}},{"competition":"belgium-d1","teams":["Raal La Louviere","SK Beveren"],"odds":{"betclic":[2.68,3.35,2.33],"unibet":[2.6,3.3,2.2],"winamax":[2.55,3.3,2.3],"parionssport":[2.6,3.3,2.2]}},{"competition":"belgium-d1","teams":["Standard Liège","Union Saint-Gilloise"],"odds":{"betclic":[5.5,4.2,1.47],"unibet":[5.3,4.1,1.42],"winamax":[4.9,4.1,1.46],"parionssport":[5.3,4.1,1.42]}},{"competition":"belgium-d1","teams":["Genk","Lommel Utd"],"odds":{"betclic":[1.33,4.85,6.25],"unibet":[1.3,4.8,6.2],"parionssport":[1.3,4.8,6.2]}},{"competition":"belgium-d1","teams":["Malines","Zulte Waregem"],"odds":{"betclic":[2.8,3.3,2.18],"winamax":[2.6,3.25,2.1]}},{"competition":"belgium-d1","teams":["KV Kortrijk","Cercle Bruges"],"odds":{"unibet":[2.5,3.3,2.3],"parionssport":[2.5,3.3,2.3]}},{"competition":"bundesliga","teams":["Dortmund","Mayence"],"odds":{"betclic":[1.58,3.98,4.25],"unibet":[1.52,4.0,4.3],"winamax":[1.58,4.2,4.1],"parionssport":[1.52,4.0,4.3]}},{"competition":"bundesliga","teams":["Hoffenheim","Elversberg"],"odds":{"betclic":[1.59,4.2,3.93],"unibet":[1.53,4.2,4.0],"winamax":[1.58,4.4,3.6],"parionssport":[1.53,4.2,4.0]}},{"competition":"bundesliga","teams":["Hambourg","Leverkusen"],"odds":{"unibet":[4.4,4.6,1.41],"winamax":[4.9,5.0,1.4],"parionssport":[4.4,4.6,1.41]}},{"competition":"bundesliga","teams":["Cologne","Dortmund"],"odds":{"unibet":[2.8,3.7,1.92],"winamax":[2.8,3.6,1.8]}},{"competition":"bundesliga","teams":["Mayence","Hoffenheim"],"odds":{"unibet":[2.2,3.5,2.4],"winamax":[2.2,3.4,2.2]}},{"competition":"bundesliga","teams":["Union Berlin","Paderborn"],"odds":{"unibet":[2.1,3.4,2.6],"winamax":[2.15,3.35,2.4]}},{"competition":"bundesliga","teams":["Bayern Munich","Leverkusen"],"odds":{"unibet":[1.51,4.3,3.9],"winamax":[1.52,4.2,3.25]}},{"competition":"bundesliga","teams":["Fribourg","Hambourg"],"odds":{"unibet":[1.33,4.3,6.1],"winamax":[1.37,4.1,5.3]}},{"competition":"bundesliga","teams":["Schalke 04","Werder Brême"],"odds":{"unibet":[2.15,3.4,2.55],"winamax":[2.2,3.35,2.35]}},{"competition":"bundesliga","teams":["Stuttgart","Augsbourg"],"odds":{"betclic":[1.74,4.05,3.33],"unibet":[1.7,4.3,3.2],"winamax":[1.7,4.2,3.2],"parionssport":[1.7,4.3,3.2]}},{"competition":"bundesliga","teams":["Francfort","Schalke"],"odds":{"betclic":[1.51,4.2,4.5],"unibet":[1.46,4.2,4.6],"winamax":[1.52,4.4,4.2],"parionssport":[1.46,4.2,4.6]}},{"competition":"bundesliga","teams":["Cologne","Fribourg"],"odds":{"betclic":[2.85,3.38,2.1],"unibet":[2.6,3.4,2.15],"winamax":[2.8,3.5,2.1],"parionssport":[2.6,3.4,2.15]}},{"competition":"bundesliga","teams":["Paderborn","RB Leipzig"],"odds":{"betclic":[4.95,4.75,1.42],"unibet":[4.3,4.7,1.44],"winamax":[4.5,5.0,1.43],"parionssport":[4.3,4.7,1.44]}},{"competition":"bundesliga","teams":["B. M'gladbach","Bayern Munich"],"odds":{"betclic":[6.5,5.5,1.27],"unibet":[5.5,5.5,1.29],"parionssport":[5.5,5.5,1.29]}},{"competition":"bundesliga","teams":["Werder Brême","Union Berlin"],"odds":{"betclic":[1.49,4.0,4.6],"unibet":[1.44,4.1,4.7],"winamax":[1.52,4.5,4.4],"parionssport":[1.44,4.1,4.7]}},{"competition":"bundesliga","teams":["RB Leipzig","Stuttgart"],"odds":{"betclic":[1.6,4.25,3.55],"unibet":[1.55,4.3,3.6],"winamax":[1.54,4.2,3.0]}},{"competition":"laliga","teams":["Rayo Vallecano","Atlético Madrid"],"odds":{"betclic":[4.3,3.73,1.67],"unibet":[4.2,3.7,1.59],"winamax":[4.1,3.85,1.7],"parionssport":[4.2,3.7,1.59]}},{"competition":"laliga","teams":["Levante","Valence"],"odds":{"betclic":[2.38,3.25,2.68],"unibet":[2.25,3.2,2.65],"winamax":[2.4,3.3,2.6],"parionssport":[2.25,3.2,2.65]}},{"competition":"laliga","teams":["Elche","Getafe"],"odds":{"betclic":[2.25,3.02,2.92],"unibet":[2.15,3.0,2.95],"winamax":[2.2,2.95,2.75]}},{"competition":"laliga","teams":["Atlético Madrid","Racing Santander"],"odds":{"betclic":[1.17,6.4,9.25],"unibet":[1.14,6.4,9.5],"winamax":[1.16,6.0,7.25]}},{"competition":"laliga","teams":["Real Madrid","Levante"],"odds":{"betclic":[1.05,9.25,18.0],"unibet":[1.03,8.8,17.0],"winamax":[1.05,8.5,12.5]}},{"competition":"laliga","teams":["Alaves","Real Sociedad"],"odds":{"betclic":[2.2,3.25,2.67],"unibet":[2.1,3.3,2.75],"winamax":[2.15,3.2,2.5]}},{"competition":"laliga","teams":["Valence","Malaga"],"odds":{"betclic":[1.55,3.58,4.65],"unibet":[1.51,3.7,4.8],"winamax":[1.54,3.55,4.3]}},{"competition":"laliga","teams":["Espanyol","Betis"],"odds":{"betclic":[2.78,3.27,2.1],"unibet":[2.75,3.4,2.1],"winamax":[2.6,3.25,2.05]}},{"competition":"laliga","teams":["Athletic Bilbao","Villarreal"],"odds":{"betclic":[1.82,3.53,3.25],"unibet":[1.77,3.6,3.3],"winamax":[1.78,3.5,3.0]}},{"competition":"laliga","teams":["Osasuna","Barcelone"],"odds":{"betclic":[7.5,5.5,1.22],"unibet":[7.8,5.8,1.19],"winamax":[6.0,5.4,1.22]}},{"competition":"laliga","teams":["Séville","Celta Vigo"],"odds":{"betclic":[1.8,3.2,3.68],"unibet":[1.75,3.3,3.8],"winamax":[1.8,3.2,3.45]}},{"competition":"laliga","teams":["Real Sociedad","Osasuna"],"odds":{"betclic":[1.6,3.93,4.6],"unibet":[1.52,3.8,4.5],"winamax":[1.62,4.0,4.3],"parionssport":[1.52,3.8,4.5]}},{"competition":"laliga","teams":["Celta Vigo","La Corogne"],"odds":{"unibet":[1.72,3.3,3.9],"winamax":[1.84,3.5,3.85],"parionssport":[1.72,3.3,3.9]}},{"competition":"laliga","teams":["La Corogne","Rayo Vallecano"],"odds":{"unibet":[2.15,3.3,2.7],"winamax":[2.15,3.1,2.65]}},{"competition":"laliga","teams":["Espanyol","Barcelone"],"odds":{"betclic":[10.25,6.9,1.17],"unibet":[9.5,6.6,1.13],"winamax":[9.0,7.25,1.19],"parionssport":[9.5,6.6,1.13]}},{"competition":"laliga","teams":["Villarreal","Séville"],"odds":{"betclic":[1.84,3.55,3.38],"unibet":[1.76,3.6,3.4],"winamax":[1.86,3.75,3.3],"parionssport":[1.76,3.6,3.4]}},{"competition":"laliga","teams":["Real Madrid","Getafe"],"odds":{"betclic":[1.08,7.75,16.25],"unibet":[1.05,7.7,16.0],"winamax":[1.1,9.5,17.0],"parionssport":[1.05,7.7,16.0]}},{"competition":"laliga","teams":["Racing Santander","Athletic Bilbao"],"odds":{"betclic":[3.83,3.88,1.67],"unibet":[3.9,3.9,1.6],"winamax":[3.65,4.1,1.68],"parionssport":[3.9,3.9,1.6]}},{"competition":"laliga","teams":["Malaga","Elche"],"odds":{"betclic":[2.47,3.33,2.4],"unibet":[2.5,3.3,2.3],"winamax":[2.45,3.5,2.45],"parionssport":[2.5,3.3,2.3]}},{"competition":"laliga","teams":["Betis","Alaves"],"odds":{"betclic":[1.6,3.83,4.3],"unibet":[1.54,3.9,4.4],"winamax":[1.6,4.1,4.3],"parionssport":[1.54,3.9,4.4]}},{"competition":"liga-portugal","teams":["Santa Clara","Estrela"],"odds":{"betclic":[1.92,3.3,3.65],"unibet":[1.82,3.3,3.6],"winamax":[1.88,3.15,3.3],"parionssport":[1.82,3.3,3.6]}},{"competition":"liga-portugal","teams":["Maritimo","Braga"],"odds":{"betclic":[4.9,3.68,1.55],"unibet":[4.7,3.6,1.55],"winamax":[4.4,3.55,1.56],"parionssport":[4.7,3.6,1.55]}},{"competition":"liga-portugal","teams":["FC Porto","CD Nacional"],"odds":{"unibet":[1.05,7.8,17.0],"parionssport":[1.05,7.8,17.0]}},{"competition":"liga-portugal","teams":["Gil Vicente","Arouca"],"odds":{"betclic":[1.92,3.2,3.47],"unibet":[1.87,3.2,3.4],"winamax":[1.92,3.1,3.2],"parionssport":[1.87,3.2,3.4]}},{"competition":"liga-portugal","teams":["Porto","Nacional Madère"],"odds":{"betclic":[1.06,8.25,18.25],"winamax":[1.07,7.5,14.0]}},{"competition":"liga-portugal","teams":["Casa Pia","Famalicao"],"odds":{"betclic":[3.02,3.2,2.1],"unibet":[3.0,3.2,2.05],"winamax":[2.8,3.1,2.05],"parionssport":[3.0,3.2,2.05]}},{"competition":"liga-portugal","teams":["Benfica","Sporting"],"odds":{"betclic":[1.59,3.98,4.2],"unibet":[1.55,3.9,4.2],"winamax":[1.56,3.8,3.6],"parionssport":[1.55,3.9,4.2]}},{"competition":"liga-portugal","teams":["Estoril Praia","Alverca"],"odds":{"betclic":[2.53,3.27,2.38],"unibet":[2.5,3.2,2.3],"winamax":[2.35,3.15,2.35],"parionssport":[2.5,3.2,2.3]}},{"competition":"liga-portugal","teams":["Moreirense","Viseu"],"odds":{"betclic":[2.75,2.7,2.47],"unibet":[2.75,2.7,2.35],"winamax":[2.55,2.6,2.4]}},{"competition":"liga-portugal","teams":["Vitoria Guimaraes","Rio Ave"],"odds":{"betclic":[1.53,3.45,5.1],"unibet":[1.47,3.5,5.2],"winamax":[1.5,3.35,4.5]}},{"competition":"liga-portugal","teams":["Estoril Praia","Maritimo"],"odds":{"betclic":[1.92,3.18,3.28],"unibet":[1.83,3.2,3.3],"winamax":[1.88,3.1,3.0]}},{"competition":"ligue-1","teams":["Brest","Marseille"],"odds":{"betclic":[2.55,3.4,2.42],"unibet":[2.5,3.4,2.4],"winamax":[2.45,3.6,2.35],"parionssport":[2.5,3.4,2.4]}},{"competition":"ligue-1","teams":["Toulouse FC","Angers SCO"],"odds":{"betclic":[1.45,4.35,5.5],"unibet":[1.43,4.2,5.4],"winamax":[1.48,4.5,5.2],"parionssport":[1.43,4.2,5.4]}},{"competition":"ligue-1","teams":["Angers SCO","Paris SG"],"odds":{"betclic":[10.25,6.25,1.13],"unibet":[10.0,6.2,1.13],"winamax":[8.5,6.0,1.15]}},{"competition":"ligue-1","teams":["AJ Auxerre","Troyes"],"odds":{"betclic":[2.45,3.28,2.33],"unibet":[2.5,3.3,2.3],"winamax":[2.35,3.25,2.3]}},{"competition":"ligue-1","teams":["Rennes","RC Lens"],"odds":{"betclic":[1.95,3.53,2.92],"unibet":[1.95,3.5,2.9],"winamax":[1.92,3.45,2.65]}},{"competition":"ligue-1","teams":["Strasbourg","Le Mans"],"odds":{"betclic":[1.6,3.55,4.3],"unibet":[1.6,3.5,4.3],"winamax":[1.6,3.5,3.95]}},{"competition":"ligue-1","teams":["Paris FC","Toulouse FC"],"odds":{"betclic":[1.58,3.78,4.1],"unibet":[1.58,3.8,4.1],"winamax":[1.58,3.7,3.7]}},{"competition":"ligue-1","teams":["AS Monaco","Brest"],"odds":{"betclic":[1.53,3.83,4.45],"unibet":[1.54,3.8,4.4],"winamax":[1.52,3.75,3.95]}},{"competition":"ligue-1","teams":["Lyon","FC Lorient"],"odds":{"betclic":[1.72,3.35,3.88],"unibet":[1.72,3.3,3.9],"winamax":[1.72,3.3,3.6]}},{"competition":"ligue-1","teams":["Paris FC","Le Havre"],"odds":{"unibet":[1.3,4.9,7.0],"winamax":[1.33,5.1,7.25],"parionssport":[1.3,4.9,7.0]}},{"competition":"ligue-1","teams":["Nice","Le Havre"],"odds":{"unibet":[1.43,4.1,5.0],"winamax":[1.44,4.0,4.4]}},{"competition":"ligue-1","teams":["Troyes","Rennes"],"odds":{"betclic":[3.43,3.65,1.87],"unibet":[3.7,3.4,1.8],"winamax":[3.25,3.75,1.88],"parionssport":[3.7,3.4,1.8]}},{"competition":"ligue-1","teams":["FC Lorient","AJ Auxerre"],"odds":{"betclic":[1.67,3.55,4.55],"unibet":[1.64,3.5,4.5],"winamax":[1.68,3.75,4.5],"parionssport":[1.64,3.5,4.5]}},{"competition":"ligue-1","teams":["AS Monaco","OGC Nice"],"odds":{"betclic":[1.89,3.55,3.48],"unibet":[1.85,3.5,3.4],"winamax":[1.9,3.6,3.4],"parionssport":[1.85,3.5,3.4]}},{"competition":"ligue-1","teams":["Le Mans","Lyon"],"odds":{"betclic":[3.68,3.35,1.82],"unibet":[3.7,3.3,1.82],"winamax":[3.7,3.55,1.86],"parionssport":[3.7,3.3,1.82]}},{"competition":"ligue-1","teams":["Lille","Strasbourg"],"odds":{"betclic":[1.84,3.33,3.6],"unibet":[1.84,3.3,3.6],"winamax":[1.88,3.5,3.65],"parionssport":[1.84,3.3,3.6]}},{"competition":"ligue-1","teams":["RC Lens","Paris SG"],"odds":{"betclic":[4.35,4.2,1.53],"unibet":[4.3,4.2,1.56],"winamax":[4.1,4.4,1.56],"parionssport":[4.3,4.2,1.56]}},{"competition":"ligue-1","teams":["Marseille","Lille"],"odds":{"betclic":[2.12,3.15,2.85],"unibet":[2.1,3.1,2.85],"winamax":[2.1,3.1,2.7]}},{"competition":"premier-league","teams":["Aston Villa","Leeds"],"odds":{"betclic":[2.1,3.5,3.35],"unibet":[2.05,3.4,3.2],"winamax":[2.0,3.4,3.15],"parionssport":[2.05,3.4,3.2]}},{"competition":"premier-league","teams":["Everton","Sunderland"],"odds":{"betclic":[1.9,3.43,4.15],"unibet":[1.84,3.3,4.0],"winamax":[1.88,3.3,3.95],"parionssport":[1.84,3.3,4.0]}},{"competition":"premier-league","teams":["Hull","Leeds"],"odds":{"betclic":[4.55,3.48,1.69],"unibet":[4.6,3.5,1.65],"winamax":[4.4,3.5,1.66]}},{"competition":"premier-league","teams":["Tottenham","Brighton"],"odds":{"betclic":[2.37,3.38,2.62],"unibet":[2.35,3.3,2.6],"winamax":[2.3,3.35,2.45]}},{"competition":"premier-league","teams":["Everton","Manchester City"],"odds":{"betclic":[4.65,4.0,1.57],"unibet":[4.6,3.9,1.57],"winamax":[4.2,3.95,1.56]}},{"competition":"premier-league","teams":["Newcastle","Nottingham Forest"],"odds":{"betclic":[2.0,3.45,3.2],"unibet":[2.0,3.4,3.1],"winamax":[1.98,3.4,3.0]}},{"competition":"premier-league","teams":["Fulham","Arsenal"],"odds":{"betclic":[5.25,3.95,1.53],"unibet":[5.1,3.9,1.53],"winamax":[4.8,4.0,1.52]}},{"competition":"premier-league","teams":["Crystal Palace","Bournemouth"],"odds":{"betclic":[3.45,3.6,1.88],"unibet":[3.4,3.6,1.85],"winamax":[3.2,3.6,1.84]}},{"competition":"premier-league","teams":["Coventry","Brentford"],"odds":{"betclic":[3.7,3.73,1.78],"unibet":[3.6,3.7,1.78],"winamax":[3.45,3.75,1.72]}},{"competition":"premier-league","teams":["Manchester Utd","Sunderland"],"odds":{"betclic":[1.56,3.93,4.95],"unibet":[1.56,3.8,4.8],"winamax":[1.56,3.9,4.5]}},{"competition":"premier-league","teams":["Aston Villa","Liverpool"],"odds":{"betclic":[2.6,3.7,2.25],"unibet":[2.55,3.6,2.25],"winamax":[2.35,3.65,2.15]}},{"competition":"premier-league","teams":["Ipswich","Chelsea"],"odds":{"betclic":[4.4,4.05,1.6],"unibet":[4.1,4.1,1.6],"winamax":[3.85,3.9,1.62]}},{"competition":"premier-league","teams":["Fulham","Brighton"],"odds":{"betclic":[4.3,3.73,1.79],"unibet":[4.1,3.5,1.75],"winamax":[4.0,3.65,1.76],"parionssport":[4.1,3.5,1.75]}},{"competition":"premier-league","teams":["Brighton Hove","Man. United"],"odds":{"unibet":[1.67,3.6,3.9],"winamax":[1.64,3.55,3.55]}},{"competition":"premier-league","teams":["Sunderland","Hull City"],"odds":{"unibet":[1.87,3.2,3.6],"winamax":[1.86,3.1,3.4]}},{"competition":"premier-league","teams":["Bournemouth","Aston Villa"],"odds":{"unibet":[2.15,3.3,2.75],"winamax":[2.05,3.25,2.55]}},{"competition":"premier-league","teams":["Tottenham","Bournemouth"],"odds":{"betclic":[2.22,3.53,3.08],"unibet":[2.15,3.4,2.95],"winamax":[2.1,3.5,2.9],"parionssport":[2.15,3.4,2.95]}},{"competition":"premier-league","teams":["Ipswich","Brentford"],"odds":{"betclic":[4.55,4.15,1.67],"unibet":[4.2,3.9,1.65],"winamax":[4.0,4.1,1.64],"parionssport":[4.2,3.9,1.65]}},{"competition":"premier-league","teams":["Hull","Liverpool"],"odds":{"betclic":[5.6,4.95,1.48],"unibet":[5.6,5.1,1.46],"winamax":[5.2,4.5,1.45],"parionssport":[5.6,5.1,1.46]}},{"competition":"premier-league","teams":["Newcastle","Manchester City"],"odds":{"betclic":[3.38,3.83,1.98],"unibet":[3.4,3.85,1.98],"winamax":[3.1,3.8,1.9],"parionssport":[3.4,3.85,1.98]}},{"competition":"premier-league","teams":["Coventry","Chelsea"],"odds":{"betclic":[4.6,4.2,1.6],"unibet":[4.6,4.2,1.6],"winamax":[4.3,4.3,1.58],"parionssport":[4.6,4.2,1.6]}},{"competition":"premier-league","teams":["Manchester Utd","Nottingham Forest"],"odds":{"betclic":[1.98,3.7,3.28],"unibet":[1.96,3.6,3.1],"winamax":[1.96,3.7,3.05],"parionssport":[1.96,3.6,3.1]}},{"competition":"premier-league","teams":["Crystal Palace","Arsenal"],"odds":{"betclic":[7.0,4.95,1.36],"unibet":[6.3,5.0,1.37],"winamax":[6.25,5.0,1.38],"parionssport":[6.3,5.0,1.37]}},{"competition":"serie-a","teams":["Cagliari","Genoa"],"odds":{"betclic":[2.57,2.9,2.72],"unibet":[2.45,2.85,2.7],"winamax":[2.65,2.95,2.7],"parionssport":[2.45,2.85,2.7]}},{"competition":"serie-a","teams":["Fiorentina","Lazio"],"odds":{"betclic":[3.25,3.7,1.91],"unibet":[3.2,3.7,1.84],"winamax":[3.1,3.8,1.92],"parionssport":[3.2,3.7,1.84]}},{"competition":"serie-a","teams":["AS Rome","Frosinone"],"odds":{"unibet":[1.33,5.2,5.4],"winamax":[1.38,5.4,4.8],"parionssport":[1.33,5.2,5.4]}},{"competition":"serie-a","teams":["Como 1907","Lecce"],"odds":{"unibet":[1.2,5.5,8.5],"parionssport":[1.2,5.5,8.5]}},{"competition":"serie-a","teams":["Genoa","AC Monza"],"odds":{"unibet":[2.2,3.2,2.8],"winamax":[2.2,3.25,2.8]}},{"competition":"serie-a","teams":["Milan AC","Fiorentina"],"odds":{"unibet":[1.69,3.6,3.8],"winamax":[1.7,3.7,3.75]}},{"competition":"serie-a","teams":["Juventus Turin","Torino"],"odds":{"unibet":[1.41,4.1,5.7],"winamax":[1.44,4.2,5.6]}},{"competition":"serie-a","teams":["Frosinone","Bologne"],"odds":{"unibet":[2.1,3.5,2.65],"winamax":[2.15,3.55,2.5]}},{"competition":"serie-a","teams":["Lecce","Parme"],"odds":{"unibet":[1.85,3.3,3.5],"winamax":[1.9,3.25,3.5]}},{"competition":"serie-a","teams":["Lazio Rome","Inter Milan"],"odds":{"unibet":[2.7,3.5,2.1],"winamax":[2.55,3.6,2.1]}},{"competition":"serie-a","teams":["Torino","Venezia"],"odds":{"betclic":[2.13,3.23,3.1],"unibet":[2.05,3.2,3.1],"parionssport":[2.05,3.2,3.1]}},{"competition":"serie-a","teams":["Sassuolo","Udinese"],"odds":{"unibet":[2.05,3.3,2.95],"winamax":[2.1,3.3,2.8]}},{"competition":"serie-a","teams":["Naples","Cagliari"],"odds":{"unibet":[1.32,4.5,6.7],"winamax":[1.37,4.5,6.25]}},{"competition":"serie-a","teams":["Monza","Milan"],"odds":{"betclic":[4.5,3.68,1.65],"unibet":[4.4,3.6,1.6],"winamax":[4.3,3.75,1.68],"parionssport":[4.4,3.6,1.6]}},{"competition":"serie-a","teams":["Inter","Sassuolo"],"odds":{"betclic":[1.17,6.4,9.5],"unibet":[1.15,6.3,9.5],"winamax":[1.18,7.25,9.5],"parionssport":[1.15,6.3,9.5]}},{"competition":"serie-a","teams":["Côme","Lecce"],"odds":{"betclic":[1.22,5.5,8.5],"winamax":[1.26,5.9,8.0]}},{"competition":"serie-a","teams":["Udinese","Atalanta"],"odds":{"betclic":[3.15,3.47,1.95],"unibet":[3.1,3.5,1.9],"winamax":[3.05,3.6,2.0],"parionssport":[3.1,3.5,1.9]}},{"competition":"serie-a","teams":["Parme","Naples"],"odds":{"betclic":[6.5,4.6,1.34],"unibet":[6.5,4.6,1.32],"winamax":[6.5,4.8,1.38],"parionssport":[6.5,4.6,1.32]}},{"competition":"serie-a","teams":["Bologne","Juventus"],"odds":{"betclic":[3.43,3.13,1.96],"unibet":[3.4,3.1,1.92],"winamax":[3.4,3.25,2.05],"parionssport":[3.4,3.1,1.92]}}]};
+const $ = id => document.getElementById(id);
+const NAMES = {betclic:"Betclic", winamax:"Winamax", unibet:"Unibet", parionssport:"ParionsSport"};
+const COMPS = {"ligue-1":"Ligue 1","premier-league":"Premier League","laliga":"LaLiga","bundesliga":"Bundesliga","serie-a":"Serie A","liga-portugal":"Liga Portugal","belgium-d1":"Belgian Pro League","a-league":"A-League","nba":"NBA","euroleague":"EuroLeague"};
+const el = (tag, text, cls) => { const e = document.createElement(tag); if (text != null) e.textContent = text; if (cls) e.className = cls; return e; };
+const money = x => (x < 0 ? "−" : "") + "€" + Math.abs(x).toLocaleString("en-GB", {minimumFractionDigits:2, maximumFractionDigits:2});
+const pct = (x, d = 1) => (x < 0 ? "−" : "") + Math.abs(x * 100).toFixed(d) + "%";
+
+// Same maths as Arbitrage/detector.py
+const impliedSum = odds => odds.reduce((s, o) => s + 1 / o, 0);
+const allocate = (odds, total) => { const s = impliedSum(odds); return odds.map(o => total / o / s); };
+function best(odds, venues = Object.keys(odds)) {
+  const n = odds[venues[0]].length;
+  return Array.from({length: n}, (_, i) => venues.reduce((b, v) => odds[v][i] > b.odd ? {odd: odds[v][i], venue: v} : b, {odd: 0}));
+}
+DATA.matches.forEach(m => { m.best = best(m.odds); m.s = impliedSum(m.best.map(b => b.odd)); m.name = m.teams.join(" – "); });
+DATA.matches.sort((a, b) => a.s - b.s);
+const M = DATA.matches, arbs = M.filter(m => m.s < 1).length;
+
+// Header
+$("date").textContent = DATA.taken_at;
+const venues = new Set(M.flatMap(m => Object.keys(m.odds)));
+[[venues.size, "venues"], [M.length, "matches priced by 2+ venues"], [arbs, "arbitrages in this snapshot"], [M[0].s.toFixed(3), "lowest S (below 1 = arbitrage)"]]
+  .forEach(([v, t]) => { const d = el("div"); d.append(el("b", v), el("span", t)); $("stats").append(d); });
+
+// Trade tester
+let legs = [];
+M.forEach((m, i) => $("match").append(new Option(`${m.name} (S = ${m.s.toFixed(3)})`, i)));
+$("match").append(new Option("Made-up odds", "x"));
+$("match").lastChild.hidden = true;
+function load(newLegs) {
+  legs = newLegs; $("legs").replaceChildren(); $("leg").replaceChildren();
+  legs.forEach((l, i) => {
+    const tr = el("tr"), input = el("input");
+    Object.assign(input, {type: "number", min: 1.01, step: 0.01, value: l.odd.toFixed(2)});
+    input.setAttribute("aria-label", `Odds for ${l.label}`);
+    input.oninput = () => { l.odd = parseFloat(input.value); update(); };
+    const td = el("td"); td.append(input);
+    tr.append(el("td", l.label), el("td", l.venue, "l"), td, el("td"), el("td"), el("td"), el("td"));
+    $("legs").append(tr); $("leg").append(new Option(l.label, i));
+  });
+  update();
+}
+function loadMatch(i) {
+  const m = M[i]; $("match").value = i;
+  const labels = m.best.length === 3 ? [m.teams[0], "Draw", m.teams[1]] : m.teams;
+  load(m.best.map((b, k) => ({label: labels[k], venue: NAMES[b.venue], odd: b.odd})));
+}
+function loadExample() {
+  $("match").value = "x";
+  load([["Home", "Venue A", 2.10], ["Draw", "Venue B", 3.80], ["Away", "Venue C", 4.20]].map(([label, venue, odd]) => ({label, venue, odd})));
+}
+function update() {
+  const odds = legs.map(l => l.odd), total = parseFloat($("stake").value), v = $("verdict");
+  $("slipOut").textContent = $("slip").value + "%";
+  if (!odds.every(o => Number.isFinite(o) && o > 1) || !(total > 0)) {
+    v.textContent = "Enter odds above 1 and a positive stake."; $("slipResult").textContent = ""; return;
+  }
+  const s = impliedSum(odds), stakes = allocate(odds, total), pnl = total / s - total;
+  [...$("legs").rows].forEach((r, i) => {
+    r.cells[3].textContent = pct(1 / odds[i]); r.cells[4].textContent = pct(1 / odds[i] / s);
+    r.cells[5].textContent = money(stakes[i]); r.cells[6].textContent = money(stakes[i] * odds[i]);
+  });
+  v.replaceChildren(el("b", s < 1 ? "Arbitrage" : "No arbitrage", s < 1 ? "good" : "bad"),
+    ` S = ${s.toFixed(4)}. Backing every outcome returns ${money(total / s)} on ${money(total)}: ${pnl < 0 ? "a certain loss of" : "a profit of"} ${money(Math.abs(pnl))} (${pct(pnl / total, 2)}).`);
+  const i = +$("leg").value, cut = $("slip").value / 100, after = stakes[i] * Math.max(1, odds[i] * (1 - cut)) - total;
+  $("slipResult").textContent = `If the odds on ${legs[i].label} fall ${$("slip").value}% after the other legs are placed, and the stake is unchanged, that outcome pays ${money(after)} net instead of ${money(pnl)}.`;
+}
+$("match").onchange = e => loadMatch(+e.target.value);
+$("example").onclick = loadExample;
+["stake", "leg", "slip"].forEach(id => $(id).oninput = update);
+
+// Charts
+const svg = (tag, attrs, text) => { const e = document.createElementNS("http://www.w3.org/2000/svg", tag); for (const k in attrs) e.setAttribute(k, attrs[k]); if (text != null) e.textContent = text; return e; };
+function hover(hit, text) {
+  hit.setAttribute("tabindex", 0); hit.setAttribute("aria-label", text);
+  const show = (x, y) => { const t = $("tip"); t.textContent = text; t.style.display = "block"; t.style.left = Math.min(x + 12, innerWidth - t.offsetWidth - 8) + "px"; t.style.top = y - 34 + "px"; };
+  hit.onmousemove = e => show(e.clientX, e.clientY);
+  hit.onfocus = () => { const r = hit.getBoundingClientRect(); show(r.x, r.y + 30); };
+  hit.onmouseleave = hit.onblur = () => $("tip").style.display = "none";
+}
+(function histogram() {
+  const root = $("hist"), lo = 0.98, w = 0.01, hi = Math.max(1.16, Math.ceil(M.at(-1).s * 100 + 1) / 100), n = Math.round((hi - lo) / w);
+  const bins = Array(n).fill(0); M.forEach(m => bins[Math.max(0, Math.min(n - 1, Math.floor((m.s - lo) / w + 1e-9)))]++);
+  const L = 30, B = 200, T = 22, W = 405, step = Math.max(...bins) > 25 ? 10 : 5, top = Math.ceil(Math.max(...bins) / step) * step;
+  const x = v => L + (v - lo) / (hi - lo) * W, y = v => B - v / top * (B - T);
+  for (let v = 0; v <= top; v += step) root.append(svg("line", {x1: L, x2: L + W, y1: y(v), y2: y(v), stroke: "var(--line)"}), svg("text", {x: L - 6, y: y(v) + 4, "text-anchor": "end"}, v));
+  bins.forEach((c, i) => {
+    if (!c) return; const a = x(lo + i * w) + 1, bw = Math.min(24, W / n - 2), r = Math.min(4, bw / 2), t = y(c);
+    const hit = svg("rect", {class: "hit", x: a - 1, y: T, width: bw + 2, height: B - T});
+    hover(hit, `S ${(lo + i * w).toFixed(2)}–${(lo + (i + 1) * w).toFixed(2)}: ${c} match${c > 1 ? "es" : ""}`);
+    root.append(hit, svg("path", {class: "mark", "pointer-events": "none", d: `M${a},${B}V${t + r}q0,${-r} ${r},${-r}h${bw - 2 * r}q${r},0 ${r},${r}V${B}Z`}));
+  });
+  for (let v = 1; v < hi + 1e-9; v += 0.05) root.append(svg("text", {x: x(v), y: B + 18, "text-anchor": "middle"}, v.toFixed(2)));
+  root.append(svg("line", {x1: x(1), x2: x(1), y1: T - 8, y2: B, stroke: "var(--muted)", "stroke-width": 1.5, "stroke-dasharray": "6 4"}), svg("text", {class: "strong", x: x(1) + 6, y: T}, "Arbitrage limit, S = 1"));
+})();
+const three = ["betclic", "winamax", "unibet"], common = M.filter(m => m.best.length === 3 && three.every(v => m.odds[v]));
+const margin = vs => common.reduce((t, m) => t + impliedSum(best(m.odds, vs).map(b => b.odd)), 0) / common.length - 1;
+const single = three.map(v => [NAMES[v], margin([v])]).sort((a, b) => b[1] - a[1]), all = margin(three);
+(function bars() {
+  const root = $("bars"), rows = [...single, ["Best of the three", all]], L = 118, W = 270, max = Math.max(...rows.map(r => r[1]));
+  $("barNote").textContent = `${common.length} matches priced by all three independent venues.`;
+  rows.forEach(([name, v], i) => {
+    const y = 22 + i * 46, w = v / max * W, hit = svg("rect", {class: "hit", x: 0, y: y - 10, width: 440, height: 42});
+    hover(hit, `${name}: average margin ${pct(v, 2)}`);
+    root.append(hit, svg("path", {class: "mark", "pointer-events": "none", d: `M${L},${y}h${w - 4}q4,0 4,4v14q0,4 -4,4H${L}Z`}), svg("text", {class: "strong", x: L - 10, y: y + 15, "text-anchor": "end"}, name), svg("text", {class: "strong", x: L + w + 8, y: y + 15}, pct(v)));
+  });
+  root.append(svg("line", {x1: L, x2: L, y1: 12, y2: 192, stroke: "var(--line)"}));
+})();
+$("why").textContent = `Each venue builds a margin into its prices. Taking the best price per outcome across three venues only lowers the average football margin from ${pct(single.at(-1)[1])} at the cheapest venue to ${pct(all)}. The venues disagree far less than they charge${arbs ? "." : ", so S stayed above 1 on every match."}`;
+const pairs = M.filter(m => m.odds.unibet && m.odds.parionssport), equal = pairs.filter(m => m.odds.unibet.every((o, i) => o === m.odds.parionssport[i])).length;
+$("same").textContent = `Unibet and ParionsSport showed identical prices on ${equal} of their ${pairs.length} common matches, so treat them as one price source, not two.`;
+
+// Table
+$("comp").append(new Option("All", "")); [...new Set(M.map(m => m.competition))].sort().forEach(c => $("comp").append(new Option(COMPS[c] || c, c)));
+function table() {
+  $("rows").replaceChildren(...M.flatMap((m, i) => {
+    if ($("comp").value && $("comp").value !== m.competition) return [];
+    const tr = el("tr"), td = el("td"), b = el("button", m.name), o = m.best.map(x => x.odd.toFixed(2)); if (o.length === 2) o.splice(1, 0, "–");
+    b.type = "button"; b.onclick = () => { loadMatch(i); $("match").scrollIntoView({behavior: "smooth", block: "center"}); };
+    td.append(b); tr.append(td, el("td", COMPS[m.competition] || m.competition, "l"), ...o.map(x => el("td", x)), el("td", Object.keys(m.odds).length), el("td", m.s.toFixed(3))); return [tr];
+  }));
+}
+$("comp").onchange = table; table(); loadMatch(0);
+addEventListener("beforeprint", () => {
+  if (!arbs) loadExample();
+  $("legs").querySelectorAll("input").forEach(i => { const v = i.value; i.type = "text"; i.value = v; }); // number inputs print with the local decimal comma
+});
+</script>
+</body>
+</html>
