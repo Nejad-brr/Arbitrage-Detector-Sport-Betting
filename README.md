@@ -1,183 +1,91 @@
-# Automated Sports Betting Arbitrage Detector (Legacy)
+# Sports Betting Arbitrage Detector
 
-## Overview
+Scrapes live pre-match odds from four French bookmakers, matches the same event across them, and checks whether backing every outcome at the best available price locks in a profit. If so, it computes the stake to place on each outcome.
 
-This Python project automates detection of sports betting arbitrage opportunities by:
+Markets covered: match result (1X2) for 8 football leagues, match winner for NBA and EuroLeague.
 
-1. **Scraping** 1X2 odds from three major bookmakers (Unibet, Zébet, Betclic) using Selenium and BeautifulSoup.
-2. **Normalizing & canonicalizing** team names across sources via `unidecode`, regex, and RapidFuzz fuzzy matching.
-3. **Detecting** arbitrage by converting odds to implied probabilities, filtering profitable sums (<1), and allocating stakes for a given bankroll.
-4. **Exporting** results to CSV and printing a console summary.
+## Bookmakers
 
-It supports both manual execution and fully automated scheduling (cron/launchd), with optional orchestration via Dagster and interactive Streamlit dashboards.
+Status checked on 26 December 2026.
 
----
+| Bookmaker | How odds are read | Status |
+|---|---|---|
+| Betclic | Selenium, rendered page | Working |
+| Winamax | Selenium, JSON embedded in the page | Working |
+| Unibet | Selenium, rendered page | Working, but an anti-bot page was served once during testing |
+| ParionsSport Point de Vente (FDJ shops) | HTTP request, JSON embedded in the page | Working, football only |
+| Zebet | – | **Closed**: zebet.fr now redirects to Unibet. The old scraper is kept but disabled. |
 
-## Features
+Unibet and ParionsSport showed identical prices on all 67 matches they had in common, so the four bookmakers currently amount to **three independent price sources**.
 
-* **Multi‑Site Scraping**
+## Method
 
-  * Headless Chrome via Selenium WebDriver and BeautifulSoup-driven parsing.
-  * Custom scraper modules (`Scrapers/*.py`) returning pandas DataFrames with uniform schema.
+For mutually exclusive outcomes with best decimal odds `o_i` across bookmakers:
 
-* **Data Normalization & Team Mapping**
-
-  * `unidecode` + regex for stripping accents, punctuation, and whitespace.
-  * RapidFuzz-based fuzzy clustering to reconcile abbreviations (e.g., “OKC Thunder” vs “Oklahoma City Thunder”).
-  * Generates `team_mapping.json` for deterministic name mapping.
-
-* **Arbitrage Detection**
-
-  * Pandas pipeline: merge odds from all sites, compute implied probabilities, detect arbitrages (sum of inverses < 1).
-  * Calculates optimal stake allocation and profit percentage for a fixed bankroll.
-
-* **Automation & Orchestration**
-
-  * **Shell script**: `run_arbitrage.sh` wraps the pipeline for manual or cron-based scheduling.
-  * **Cron/launchd**: example crontab entry provided for hourly runs.
-  * **Dagster**: optional `pipeline.py` defines `ops`, `job`, and `@schedule` for UI monitoring, retries, and hourly execution.
-
-* **Interactive Dashboard (optional)**
-
-  * Streamlit application displaying live arbitrages with filtering, profit thresholds, and CSV download.
-
----
-
-## Repository Structure
-
-```plaintext
-Arbitrage_Detector_Bookmaker/
-├── Scrapers/                # Individual site scrapers
-│   ├── betclic_scraper.py   # → get_betclic_df()
-│   ├── unibet_scraper.py    # → get_unibet_df()
-│   └── zebet_scraper.py     # → get_zebet_df()
-
-├── Arbitrage/               # Core arbitrage pipeline
-│   └── main2.py             # load, normalize, merge, detect, export
-
-├── build_team_map.py        # fuzzy-cluster unique names → team_mapping.json
-├── pipeline.py              # Dagster orchestration definitions
-├── run_arbitrage.sh         # shell wrapper for manual/cron execution
-├── team_mapping.json        # auto-generated name mapping
-├── requirements.txt         # pinned Python dependencies
-├── setup.py                 # package metadata (optional)
-└── README_legacy.md         # this legacy README with detailed instructions
+```
+S = Σ 1/o_i                  arbitrage if S < 1
+stake_i = T × (1/o_i) / S    T = total stake
+payout = T / S               the same for every outcome
+profit = 1/S − 1
 ```
 
----
+Example with T = €100 (made-up odds):
 
-## Getting Started
+| Outcome | Best odds | 1/odds | Stake | Payout |
+|---|---|---|---|---|
+| Home | 2.10 | 0.4762 | €48.72 | €102.31 |
+| Draw | 3.80 | 0.2632 | €26.92 | €102.31 |
+| Away | 4.20 | 0.2381 | €24.36 | €102.31 |
+| **Total** | | **0.9774** | **€100.00** | **+2.31%** |
 
-### Prerequisites
+Team names differ between sites ("Man. United", "Manchester Utd"), so matches are paired with fuzzy matching (RapidFuzz). Both teams must match, home and away in the same order, and the implied probabilities must be close.
 
-* **Python 3.12+**
-* **Google Chrome** (for Selenium headless)
-* **pip** installed in your environment
+## Install
 
-### Installation
-
-1. **Clone the repository**
-
-   ```bash
-   git clone https://github.com/Nejad-brr/Arbitrage-Detector-Sport-Betting.git
-   cd Arbitrage-Detector-Sport-Betting
-   ```
-2. **Create & activate a virtual environment**
-
-   ```bash
-   python3 -m venv .venv
-   source .venv/bin/activate
-   ```
-3. **Install dependencies**
-
-   ```bash
-   pip install -r requirements.txt
-   ```
-
----
-
-## Usage
-
-### 1) Manual Pipeline
+Requires Python 3.12+ and Google Chrome.
 
 ```bash
-# Generate team mapping (first run scrapers to create CSVs):
-python build_team_map.py
-
-# Detect arbitrage and export CSV:
-python -m Arbitrage.main2
+git clone https://github.com/Nejad-brr/Arbitrage-Detector-Sport-Betting.git
+cd Arbitrage-Detector-Sport-Betting
+python3 -m venv .venv && source .venv/bin/activate
+pip install -r requirements.txt
 ```
 
-Outputs:
-
-* `team_mapping.json` (only if you run `build_team_map.py`)
-* `arbitrage_opportunities.csv` (every run of main2)
-
-### 2) Shell Script & Cron
-
-1. **Make it executable**
-
-   ```bash
-   chmod +x run_arbitrage.sh
-   ```
-2. **Add to crontab**
-
-   ```cron
-   # Run at minute 0 every hour:
-   0 * * * * /full/path/to/Arbitrage_Detector_Bookmaker/run_arbitrage.sh >> /full/path/to/cron_log.txt 2>&1
-   ```
-3. **Check logs** in `cron_log.txt` and CSV outputs.
-
-### 3) Launchd (macOS)
-
-Create `~/Library/LaunchAgents/com.arbitrage.plist` referencing `run_arbitrage.sh`, then:
+## Run
 
 ```bash
-launchctl load ~/Library/LaunchAgents/com.arbitrage.plist
+python -m Arbitrage.main --stake 100   # one run, about 30 seconds
+./run_arbitrage.sh                     # same, usable from cron
+dagster dev -f pipeline.py             # Dagster UI on http://localhost:3000
 ```
 
----
+In Dagster, launch `arbitrage_job` by hand or switch on `hourly_arbitrage_schedule` (off by default). Results go to `arbitrage_opportunities.csv`, one line per bet. An empty file is the usual result: arbitrages are rare.
 
-## Optional Orchestration: Dagster
+A bookmaker that fails is logged as `FAILED` and the run continues with the others, as long as two remain.
 
-1. **Set up home directory**
-
-   ```bash
-   export DAGSTER_HOME=~/dagster_home
-   mkdir -p "$DAGSTER_HOME"
-   ```
-2. **Run Dagster**
-
-   ```bash
-   dagster dev -f pipeline.py
-   ```
-3. **Open UI** at [http://127.0.0.1:3000](http://127.0.0.1:3000)
-4. **Launch** `arbitrage_job` or toggle `hourly_arbitrage_schedule`
-
----
-
-## Optional Dashboard: Streamlit
+## Test
 
 ```bash
-pip install streamlit
-streamlit run dashboard.py
+pytest
 ```
 
-Use the sidebar to adjust stake, profit thresholds, and refresh live data.
+The tests run offline with fixed odds. They cover the maths, team matching, the page parsers and the Dagster job.
 
----
+## Layout
 
-## Contributing & Extending
+```
+Arbitrage/main.py       entry point: scrape, match, detect, export
+Arbitrage/matching.py   same event across bookmakers
+Arbitrage/detector.py   arbitrage test and stake allocation
+Scrapers/               one module per bookmaker
+pipeline.py             Dagster job and hourly schedule
+tests/                  offline tests
+```
 
-* **Add new bookmakers**: implement additional scraper modules under `Scrapers/`
-* **New markets**: over/under, handicaps, 1.5 goal lines, etc.
-* **Notifications**: integrate Slack/webhook or email alerts in `run_arbitrage.sh`
-* **Historical analysis**: store snapshots in a database for backtesting
+## Limits
 
----
-
-*Enjoy exploring arbitrage across bookmakers!*
-
-
-
-
+- **Execution risk.** Odds can move or be withdrawn before every bet is placed. The profit is only locked in once all legs are accepted at the quoted prices. ParionsSport odds here are for bets placed in shops, which makes this worse.
+- **Stake limits.** Bookmakers cap stakes and may restrict winning accounts. Neither is modelled, nor are stakes rounded to realistic amounts.
+- **Matching errors.** Kick-off times are not compared. Check that every leg is the same match before trusting a result.
+- **Fragile scrapers.** Any site redesign can break one. The code stops at anti-bot pages and does not try to get past them.
+- **Terms of use.** Bookmakers may prohibit automated access. This is an educational project: read each site's terms before running it.

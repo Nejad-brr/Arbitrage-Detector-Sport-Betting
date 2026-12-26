@@ -1,6 +1,9 @@
-pandas
-selenium
-beautifulsoup4
-webdriver-manager
-Unicode
-rapidfuzz
+beautifulsoup4>=4.12
+dagster>=1.11
+dagster-webserver>=1.11
+pandas>=2.2
+rapidfuzz>=3.6
+requests>=2.31
+selenium>=4.20
+Unidecode>=1.3
+pytest>=8

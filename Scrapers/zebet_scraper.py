@@ -1,15 +1,20 @@
+"""Zebet: DISABLED, not used by the pipeline.
+
+zebet.fr closed and now redirects to unibet.fr. Without the check in
+``get_zebet_games`` this scraper would return Unibet odds labelled as Zebet.
+Kept for reference only.
+"""
+
 import time
 import sys
 import pandas as pd
 from selenium import webdriver
-from selenium.webdriver.chrome.service import Service
 from selenium.webdriver.chrome.options import Options
 from selenium.webdriver.common.by import By
 from selenium.webdriver.support.ui import WebDriverWait
 from selenium.webdriver.support import expected_conditions as EC
 from selenium.common.exceptions import TimeoutException
 from bs4 import BeautifulSoup
-from webdriver_manager.chrome import ChromeDriverManager
 
 # ── 1) Zebet URLs ─────────────────────────────────────────────────────────────
 competition_urls_zebet = {
@@ -40,12 +45,13 @@ def init_driver(headless: bool = True) -> webdriver.Chrome:
         options.add_argument("--no-sandbox")
         options.add_argument("--disable-dev-shm-usage")
     options.add_argument("--window-size=1920,1080")
-    service = Service(ChromeDriverManager().install())
-    return webdriver.Chrome(service=service, options=options)
+    return webdriver.Chrome(options=options)
 
 # ── 3) Scrape one Zebet URL ────────────────────────────────────────────────────
 def get_zebet_games(url: str, driver: webdriver.Chrome, timeout: int = 10) -> list[dict]:
     driver.get(url)
+    if "zebet.fr" not in driver.current_url:
+        raise RuntimeError(f"Zebet is closed: {url} redirects to {driver.current_url}")
 
     # wait for event info to appear (else fall back to blind sleep)
     try:
